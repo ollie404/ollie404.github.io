@@ -203,7 +203,7 @@ function getLootedRes(data){
     for(var i=1; i <= 4; i++){
         if(data.options[i].scavenging_squad !== null){
             loot.push(data.options[i].scavenging_squad.loot_res);
-			console.log(data.village_name} + " gathering " data.options[i].scavenging_squad.loot_res)
+			console.log(data.village_name + " gathering " data.options[i].scavenging_squad.loot_res)
         } else {
             i++;
         }
