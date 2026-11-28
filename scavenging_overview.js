@@ -144,7 +144,7 @@ $.get(URLReq, function (data) {
                         }
                     })
                     html += "</tr>";
-                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]).reduce((a, b) => a + b, 0));
+                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]));
                 })
 				console.log(totalLootArr)
                 html += "</table></div>";
