@@ -154,25 +154,6 @@ $.get(URLReq, function (data) {
 		<table id="header_info" align="center" width="100%" cellpadding="0"> 
 	        	<tbody>
                     <tr>
-					
-						<td class="box-item">Total loot this run:
-							<b class='nowrap'>
-								<span class="icon header wood"></span>
-								${totalLootArr[0]}
-							</b>
-						</td>
-						<td class="box-item">Total loot this run:
-							<b class='nowrap'>
-								<span class="icon header stone"></span>
-								${totalLootArr[1]}
-							</b>
-						</td>
-						<td class="box-item">Total loot this run:
-							<b class='nowrap'>
-								<span class="icon header iron"></span>
-								${totalLootArr[2]}
-							</b>
-						</td>
 						<td class="box-item">Total loot this run:
 							<b class='nowrap'>
 								<span class="bonus_icon bonus_icon_8"></span>
@@ -212,8 +193,6 @@ function getLootedRes(data){
       stone += element.stone;
       iron += element.iron;
     });
-	console.log(loot[0].wood)
     sumArr.push(wood, stone, iron)
-	console.log(`sum: ${sumArr.reduce((a, b) => a + b, 0)}`)
     return sumArr;
 }
