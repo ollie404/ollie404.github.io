@@ -203,6 +203,8 @@ function getLootedRes(data){
     for(var i=1; i <= 4; i++){
         if(data.options[i].scavenging_squad !== null){
             loot.push(data.options[i].scavenging_squad.loot_res);
+			console.log(data.options[i])
+			
         } else {
             i++;
         }
@@ -212,7 +214,7 @@ function getLootedRes(data){
       stone += element.stone;
       iron += element.iron;
     });
-	console.log(data.options[i])
+	console.log(loot)
     sumArr.push(wood, stone, iron)
     return sumArr;
 }
