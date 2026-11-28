@@ -212,6 +212,7 @@ function getLootedRes(data){
       stone += element.stone;
       iron += element.iron;
     });
+	console.log(loot)
     sumArr.push(wood, stone, iron)
     return sumArr;
 }
