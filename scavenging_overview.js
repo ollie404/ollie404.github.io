@@ -203,7 +203,6 @@ function getLootedRes(data){
     for(var i=1; i <= 4; i++){
         if(data.options[i].scavenging_squad !== null){
             loot.push(data.options[i].scavenging_squad.loot_res);
-			console.log(data.village_name + " gathering " + data.options[i].scavenging_squad.loot_res)
         } else {
             i++;
         }
@@ -213,7 +212,8 @@ function getLootedRes(data){
       stone += element.stone;
       iron += element.iron;
     });
-	console.log(loot)
+	console.log(loot.wood)
+	console.log(loot.wood.reduce((a, b) => a + b, 0))
     sumArr.push(wood, stone, iron)
 	console.log(`sum: ${sumArr.reduce((a, b) => a + b, 0)}`)
     return sumArr;
