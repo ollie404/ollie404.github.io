@@ -99,7 +99,7 @@ $.get(URLReq, function (data) {
         duration_factor = tempData[1].duration_factor;
         duration_initial_seconds = tempData[1].duration_initial_seconds;
     }
-    console.log(URLs);
+    //console.log(URLs);
 
 })
     .done(function () {
@@ -144,7 +144,7 @@ $.get(URLReq, function (data) {
                         }
                     })
                     html += "</tr>";
-                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]));
+                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]).reduce((a, b) => a + b, 0));
                 })
 				console.log(totalLootArr)
                 html += "</table></div>";
@@ -213,6 +213,5 @@ function getLootedRes(data){
       iron += element.iron;
     });
     sumArr.push(wood, stone, iron)
-    console.log("THIS:"+sumArr)
     return sumArr;
 }
