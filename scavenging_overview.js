@@ -144,7 +144,7 @@ $.get(URLReq, function (data) {
                         }
                     })
                     html += "</tr>";
-                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]));
+                    totalLootArr.push(getLootedRes(scavengeInfo[villageNr]).reduce((a, b) => a + b, 0));
                 })
 				console.log(totalLootArr)
                 html += "</table></div>";
@@ -153,8 +153,35 @@ $.get(URLReq, function (data) {
                 var t = `
 		<table id="header_info" align="center" width="100%" cellpadding="0"> 
 	        	<tbody>
-                        	<tr>
-					<td class="box-item">Total loot this run: <b class='nowrap'><span class="bonus_icon bonus_icon_8"></span>${totalLootArr.reduce((a, b) => a + b, 0)}</b></td></tr></tbody></table>`;
+                    <tr>
+					
+						<td class="box-item">Total loot this run:
+							<b class='nowrap'>
+								<span class="icon header wood"></span>
+								${totalLootArr[0]}
+							</b>
+						</td>
+						<td class="box-item">Total loot this run:
+							<b class='nowrap'>
+								<span class="icon header stone"></span>
+								${totalLootArr[1]}
+							</b>
+						</td>
+						<td class="box-item">Total loot this run:
+							<b class='nowrap'>
+								<span class="icon header iron"></span>
+								${totalLootArr[2]}
+							</b>
+						</td>
+						<td class="box-item">Total loot this run:
+							<b class='nowrap'>
+								<span class="bonus_icon bonus_icon_8"></span>
+								${totalLootArr.reduce((a, b) => a + b, 0)}
+							</b>
+						</td>
+					</tr>
+				</tbody>
+			</table>`;
                 $("#contentContainer").eq(0).prepend(t);
                 $("#mobileContent").eq(0).prepend(t);
                 Timing.tickHandlers.timers.init();
