@@ -1,18 +1,4 @@
-
-// ==UserScript==
-// @name         Tribal Wars Premium Points Tracker
-// @namespace    https://tribalwars.net/
-// @version      1.0.0
-// @description  Independent Premium Points log dashboard with Current World and All Worlds views.
-// @match        https://*.tribalwars.net/game.php*
-// @match        https://*.tribalwars.net/*
-// @grant        none
-// @run-at       document-idle
-// ==/UserScript==
-
 (() => {
-    "use strict";
-
     const ROOT_ID = "tw-pp-dashboard";
     const STYLE_ID = "tw-pp-dashboard-style";
     const STORAGE_KEY = "tw_pp_tracker_standalone_v1";
