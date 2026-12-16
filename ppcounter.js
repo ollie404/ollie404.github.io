@@ -1,4 +1,18 @@
 
+// ==UserScript==
+// @name         Tribal Wars Premium Points Tracker
+// @namespace    https://tribalwars.net/
+// @version      1.0.0
+// @description  Independent Premium Points log dashboard with Current World and All Worlds views.
+// @match        https://*.tribalwars.net/game.php*
+// @match        https://*.tribalwars.net/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+
+(() => {
+    "use strict";
+
     const ROOT_ID = "tw-pp-dashboard";
     const STYLE_ID = "tw-pp-dashboard-style";
     const STORAGE_KEY = "tw_pp_tracker_standalone_v1";
@@ -492,21 +506,31 @@
 
     style.id = STYLE_ID;
     style.textContent = `
-        #${ROOT_ID}{
-            position:fixed;
-            z-index:999999;
-            right:18px;
-            top:90px;
-            width:min(760px,calc(100vw - 28px));
-            max-height:84vh;
-            overflow:auto;
-            background:#f4e8cb;
-            color:#382b18;
-            border:2px solid #80602f;
-            border-radius:9px;
-            box-shadow:0 12px 38px #0007;
-            font:13px/1.4 Arial,sans-serif
-        }
+#${ROOT_ID}{
+width:420px;
+min-width:320px;
+min-height:300px;
+height:650px;
+resize:both;
+    position:fixed;
+    z-index:999999;
+    right:18px;
+    top:90px;
+    width:min(760px,calc(100vw - 28px));
+    height:650px;
+    min-width:380px;
+    min-height:300px;
+    max-width:calc(100vw - 14px);
+    max-height:90vh;
+    overflow:auto;
+    resize:both;
+    background:#f4e8cb;
+    color:#382b18;
+    border:2px solid #80602f;
+    border-radius:9px;
+    box-shadow:0 12px 38px #0007;
+    font:13px/1.4 Arial,sans-serif
+}
 
         #${ROOT_ID} *{box-sizing:border-box}
 
@@ -621,4 +645,350 @@
             margin-top:4px
         }
 
-        #${ROOT_ID} .positive{color:#287
+        #${ROOT_ID} .positive{color:#28713a!important}
+        #${ROOT_ID} .negative{color:#a23b2c!important}
+
+        #${ROOT_ID} .panel{
+            background:#fff9ed;
+            border:1px solid #d2bd94;
+            border-radius:6px;
+            padding:11px;
+            margin:10px 0
+        }
+
+        #${ROOT_ID} .section-title{
+            font-weight:bold;
+            font-size:14px;
+            display:flex;
+            justify-content:space-between;
+            margin-bottom:9px
+        }
+
+        #${ROOT_ID} .section-title span{
+            font-size:11px;
+            color:#806c4e;
+            font-weight:normal
+        }
+
+        #${ROOT_ID} .world-row{
+            display:grid;
+            grid-template-columns:130px 1fr 75px;
+            gap:9px;
+            align-items:center;
+            margin:9px 0
+        }
+
+        #${ROOT_ID} .world-label b,
+        #${ROOT_ID} .world-label span{display:block}
+
+        #${ROOT_ID} .world-label span{
+            font-size:10px;
+            color:#887657
+        }
+
+        #${ROOT_ID} .bar-track{
+            height:9px;
+            background:#e8dec9;
+            border-radius:10px;
+            overflow:hidden
+        }
+
+        #${ROOT_ID} .bar-fill{
+            height:100%;
+            background:#72975b;
+            border-radius:10px
+        }
+
+        #${ROOT_ID} .bar-fill.bar-negative{background:#b66b58}
+
+        #${ROOT_ID} .world-row>strong{
+            text-align:right;
+            font-variant-numeric:tabular-nums
+        }
+
+        #${ROOT_ID} .world-note{
+            padding:9px 11px;
+            background:#fff9ed;
+            border:1px solid #d2bd94;
+            border-radius:6px;
+            margin:10px 0
+        }
+
+        #${ROOT_ID} .search{
+            flex:1;
+            min-width:170px;
+            padding:9px;
+            border:1px solid #bca77f;
+            border-radius:5px;
+            background:#fffdf7
+        }
+
+        #${ROOT_ID} .table-wrap{
+            overflow:auto;
+            background:#fff9ed;
+            border:1px solid #d2bd94;
+            border-radius:6px;
+            max-height:330px
+        }
+
+        #${ROOT_ID} table{
+            border-collapse:collapse;
+            width:100%;
+            font-size:12px
+        }
+
+        #${ROOT_ID} th{
+            position:sticky;
+            top:0;
+            background:#e8d8b7;
+            text-align:left
+        }
+
+        #${ROOT_ID} th,
+        #${ROOT_ID} td{
+            padding:8px;
+            border-bottom:1px solid #e8dec9;
+            white-space:nowrap
+        }
+
+        #${ROOT_ID} td:nth-child(3){
+            white-space:normal;
+            min-width:150px
+        }
+
+        #${ROOT_ID} td small{
+            display:block;
+            color:#806c4e;
+            margin-top:2px
+        }
+
+        #${ROOT_ID} .empty{
+            padding:18px;
+            text-align:center;
+            color:#806c4e
+        }
+
+        #${ROOT_ID} .foot{
+            display:flex;
+            justify-content:space-between;
+            gap:8px;
+            flex-wrap:wrap;
+            color:#806c4e;
+            font-size:11px;
+            margin-top:9px
+        }
+
+        #${ROOT_ID} #tw-pp-status{
+            margin-top:8px;
+            padding:8px;
+            background:#eee4cf;
+            border-radius:5px;
+            color:#5c4a2e;
+            font-size:11px
+        }
+
+        #${ROOT_ID} #tw-pp-status.error{
+            background:#f6d9d2;
+            color:#8e2f22
+        }
+
+        @media(max-width:560px){
+            #${ROOT_ID}{
+                right:7px;
+                top:55px;
+                width:calc(100vw - 14px);
+                max-height:90vh
+            }
+
+            #${ROOT_ID} .summary{gap:5px}
+            #${ROOT_ID} .metric{padding:7px}
+            #${ROOT_ID} .metric strong{font-size:17px}
+
+            #${ROOT_ID} .world-row{
+                grid-template-columns:90px 1fr 60px;
+                gap:5px
+            }
+
+            #${ROOT_ID} th,
+            #${ROOT_ID} td{padding:6px}
+        }
+    `;
+
+    document.head.appendChild(style);
+
+    const root = document.createElement("div");
+    root.id = ROOT_ID;
+
+    root.innerHTML = `
+        <div class="head">
+            <div>
+                <strong>Premium Points Tracker</strong>
+                <small>Independent log dashboard · ${escapeHtml(currentWorld)}</small>
+            </div>
+            <button id="tw-pp-close" title="Close">×</button>
+        </div>
+
+        <div class="body">
+            <div class="toolbar">
+                <button class="primary" id="tw-pp-import">
+                    Import / update full log
+                </button>
+                <button id="tw-pp-export">Export CSV</button>
+                <button id="tw-pp-sort">Newest first</button>
+            </div>
+
+            <div class="tabs" id="tw-pp-tabs"></div>
+            <div class="summary" id="tw-pp-summary"></div>
+            <div id="tw-pp-extra"></div>
+
+            <div class="toolbar">
+                <input
+                    class="search"
+                    id="tw-pp-search"
+                    type="search"
+                    placeholder="Search date, world, transaction or description…"
+                >
+            </div>
+
+            <div class="table-wrap" id="tw-pp-table-wrap"></div>
+
+            <div class="foot">
+                <span id="tw-pp-count"></span>
+                <span id="tw-pp-last-import"></span>
+            </div>
+
+            <div id="tw-pp-status">
+                Ready. Import the full log to begin.
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(root);
+// Make the dashboard draggable using its header.
+const dragHeader = root.querySelector(".head");
+
+let dragging = false;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+dragHeader.style.cursor = "move";
+dragHeader.style.userSelect = "none";
+
+dragHeader.addEventListener("pointerdown", e => {
+    // Do not start dragging when clicking the close button.
+    if (e.target.closest("button")) return;
+
+    const rect = root.getBoundingClientRect();
+
+    dragging = true;
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
+
+    root.style.left = `${rect.left}px`;
+    root.style.top = `${rect.top}px`;
+    root.style.right = "auto";
+
+    dragHeader.setPointerCapture(e.pointerId);
+    e.preventDefault();
+});
+
+dragHeader.addEventListener("pointermove", e => {
+    if (!dragging) return;
+
+    const rect = root.getBoundingClientRect();
+
+    let x = e.clientX - dragOffsetX;
+    let y = e.clientY - dragOffsetY;
+
+    // Keep the window inside the visible screen.
+    x = Math.max(0, Math.min(x, window.innerWidth - rect.width));
+    y = Math.max(0, Math.min(y, window.innerHeight - 45));
+
+    root.style.left = `${x}px`;
+    root.style.top = `${y}px`;
+});
+
+dragHeader.addEventListener("pointerup", () => {
+    dragging = false;
+});
+
+dragHeader.addEventListener("pointercancel", () => {
+    dragging = false;
+});
+    document.getElementById("tw-pp-close").addEventListener("click", () => {
+        root.remove();
+    });
+
+    document.getElementById("tw-pp-import").addEventListener(
+        "click",
+        importAllPages
+    );
+
+    document.getElementById("tw-pp-search").addEventListener("input", e => {
+        searchTerm = e.target.value;
+        render();
+    });
+
+    document.getElementById("tw-pp-sort").addEventListener("click", e => {
+        sortNewest = !sortNewest;
+        e.currentTarget.textContent = sortNewest ? "Newest first" : "Oldest first";
+        render();
+    });
+
+    document.getElementById("tw-pp-export").addEventListener("click", () => {
+        const rows = getVisibleTransactions();
+
+        const columns = [
+            "Date",
+            "World",
+            "Transaction",
+            "Change",
+            "New Premium Points",
+            "Description",
+            "Category"
+        ];
+
+        const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+        const csv = [
+            columns,
+            ...rows.map(t => [
+                t.date,
+                t.world,
+                t.transaction,
+                t.change,
+                t.balance,
+                t.description,
+                t.category
+            ])
+        ].map(row => row.map(csvCell).join(",")).join("\r\n");
+
+        const blob = new Blob(["\uFEFF", csv], {
+            type: "text/csv;charset=utf-8"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+
+        a.href = url;
+        a.download = `tribal-wars-pp-${
+            activeTab === "all"
+                ? "all-worlds"
+                : currentWorld.replace(/\W+/g, "-")
+        }.csv`;
+
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    render();
+
+    // Automatically import once on first opening if there is no cached history.
+    if (!store.transactions.length) {
+        importAllPages();
+    } else {
+        setStatus(
+            "Saved transaction history loaded. Use Import / update full log to check for new entries."
+        );
+    }
+})();
