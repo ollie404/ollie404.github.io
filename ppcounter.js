@@ -1,4 +1,4 @@
-(() => {
+
     const ROOT_ID = "tw-pp-dashboard";
     const STYLE_ID = "tw-pp-dashboard-style";
     const STORAGE_KEY = "tw_pp_tracker_standalone_v1";
@@ -622,4 +622,3 @@
         }
 
         #${ROOT_ID} .positive{color:#287
-})
