@@ -21,12 +21,19 @@
     const STORAGE_KEY = "tw_trading_monitor_v1";
 
     // Replace with your own unique ntfy topic
-    const NTFY_TOPIC = "MUTHER-DUCKER-OLIVER-HAS-YOUR-TUCKER";
+    const NTFY_TOPIC = "YOUR_NTFY_TOPIC_HERE";
 
     const CHECK_INTERVAL = 1000;
     const NOTIFY_INTERVAL = 30000;
 
     const RESOURCES = ["wood", "stone", "iron"];
+
+    // Local in-game alarm settings
+    const ALARM_COOLDOWN = 2500;
+    let lastRateAlarm = 0;
+    let soundEnabled = false;
+    let flashEnabled = true;
+    let alarmAudioContext = null;
 
     const DEFAULT_SETTINGS = {
         enabled: true,
@@ -237,6 +244,105 @@
     }
 
     // ==========================================
+    // LOCAL RATE-CHANGE ALARMS
+    // ==========================================
+
+    function playChime() {
+        if (!soundEnabled || !alarmAudioContext) return;
+
+        const play = function () {
+            const ctx = alarmAudioContext;
+            const start = ctx.currentTime;
+            const notes = [
+                { frequency: 784, offset: 0 },
+                { frequency: 988, offset: 0.14 },
+                { frequency: 1175, offset: 0.28 }
+            ];
+
+            notes.forEach(note => {
+                const oscillator = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                oscillator.type = "sine";
+                oscillator.frequency.setValueAtTime(
+                    note.frequency,
+                    start + note.offset
+                );
+
+                gain.gain.setValueAtTime(0.0001, start + note.offset);
+                gain.gain.exponentialRampToValueAtTime(
+                    0.18,
+                    start + note.offset + 0.025
+                );
+                gain.gain.exponentialRampToValueAtTime(
+                    0.0001,
+                    start + note.offset + 0.20
+                );
+
+                oscillator.connect(gain);
+                gain.connect(ctx.destination);
+
+                oscillator.start(start + note.offset);
+                oscillator.stop(start + note.offset + 0.22);
+            });
+        };
+
+        if (alarmAudioContext.state === "suspended") {
+            alarmAudioContext.resume().then(play).catch(function (error) {
+                console.warn("Could not resume alarm audio:", error);
+            });
+        } else {
+            play();
+        }
+    }
+
+    function showRateFlash(message) {
+        if (!flashEnabled) return;
+
+        const overlay = $("#tw-rate-alarm-overlay");
+        $("#tw-rate-alarm-message").text(message);
+
+        overlay.removeClass("active");
+        // Force animation restart when several changes happen close together.
+        void overlay[0].offsetWidth;
+        overlay.addClass("active");
+
+        clearTimeout(window.__twRateAlarmFlashTimer);
+        window.__twRateAlarmFlashTimer = setTimeout(function () {
+            overlay.removeClass("active");
+        }, 2400);
+    }
+
+    function triggerRateAlarm(changes, force) {
+        const now = Date.now();
+
+        if (!force && now - lastRateAlarm < ALARM_COOLDOWN) {
+            return;
+        }
+
+        lastRateAlarm = now;
+
+        const lines = changes.map(change => {
+            const name =
+                change.resource.charAt(0).toUpperCase() +
+                change.resource.slice(1);
+
+            return name + ": " + change.oldRate + " → " + change.newRate;
+        });
+
+        const message = "EXCHANGE RATE CHANGED\n" + lines.join("\n");
+
+        showRateFlash(message);
+        playChime();
+
+        $("#tw-monitor-alarm-status").text(
+            "Rate changed: " + new Date().toLocaleTimeString()
+        );
+
+        console.log("[Tribal Wars alarm]", message);
+    }
+
+    // ==========================================
     // MAIN MONITOR
     // ==========================================
 
@@ -246,12 +352,24 @@
 
         const now = Date.now();
         const notifications = [];
+        const rateChanges = [];
 
         RESOURCES.forEach(resource => {
 
             const current = getRate(resource);
 
             if (current === null) return;
+
+            const previousRate = previous[resource];
+
+            // Detect every change after the initial reading has been recorded.
+            if (previousRate !== null && current !== previousRate) {
+                rateChanges.push({
+                    resource: resource,
+                    oldRate: previousRate,
+                    newRate: current
+                });
+            }
 
             const config = settings[resource];
 
@@ -267,8 +385,6 @@
                 previous[resource] = current;
                 return;
             }
-
-            const previousRate = previous[resource];
 
             const isSellOpportunity = current < sellTarget;
             const isBuyOpportunity = current > buyTarget;
@@ -315,6 +431,10 @@
 
             previous[resource] = current;
         });
+
+        if (rateChanges.length > 0) {
+            triggerRateAlarm(rateChanges);
+        }
 
         if (notifications.length > 0) {
             sendNotification(notifications);
@@ -391,6 +511,28 @@
                 </div>
 
                 <div id="tw-monitor-warning"></div>
+
+                <div class="tw-monitor-section" id="tw-monitor-alarm-controls">
+                    <div class="tw-monitor-section-title">
+                        🔔 Rate change alarms
+                    </div>
+
+                    <button id="tw-monitor-sound">
+                        Sound: OFF (click to enable)
+                    </button>
+
+                    <button id="tw-monitor-flash">
+                        Screen flash: ON
+                    </button>
+
+                    <button id="tw-monitor-test-alarm">
+                        Test alarm
+                    </button>
+
+                    <div id="tw-monitor-alarm-status">
+                        Waiting for rate changes
+                    </div>
+                </div>
 
                 <button id="tw-monitor-toggle">
                     Pause monitoring
@@ -522,9 +664,114 @@
             color: #765c3e;
         }
 
+        #tw-monitor-alarm-status {
+            margin-top: 7px;
+            font-size: 10px;
+            text-align: center;
+            color: #765c3e;
+        }
+
+        #tw-rate-alarm-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999998;
+            pointer-events: none;
+            display: none;
+            align-items: flex-start;
+            justify-content: center;
+            padding-top: 35px;
+            box-sizing: border-box;
+        }
+
+        #tw-rate-alarm-overlay.active {
+            display: flex;
+            animation: twRateAlarmFlash 0.75s ease-in-out 3;
+        }
+
+        #tw-rate-alarm-message {
+            max-width: min(560px, 90vw);
+            padding: 16px 24px;
+            border: 3px solid #ffbf00;
+            border-radius: 8px;
+            background: rgba(45, 30, 5, 0.96);
+            color: #fff2b3;
+            box-shadow: 0 4px 24px #0009;
+            font: bold 17px Arial, sans-serif;
+            text-align: center;
+            white-space: pre-line;
+        }
+
+        @keyframes twRateAlarmFlash {
+            0%, 100% { background: rgba(255, 190, 0, 0); }
+            25%, 75% { background: rgba(255, 190, 0, 0.28); }
+            50% { background: rgba(255, 70, 0, 0.18); }
+        }
+
     `).appendTo("head");
 
     $("body").append(panel);
+    $("body").append(
+        '<div id="tw-rate-alarm-overlay"><div id="tw-rate-alarm-message"></div></div>'
+    );
+
+    // ==========================================
+    // ALARM CONTROLS
+    // ==========================================
+
+    $("#tw-monitor-sound").on("click", function () {
+        if (soundEnabled) {
+            soundEnabled = false;
+            $(this).text("Sound: OFF (click to enable)");
+            $("#tw-monitor-alarm-status").text("Sound disabled");
+            return;
+        }
+
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+        if (!AudioContextClass) {
+            $("#tw-monitor-alarm-status").text(
+                "This browser does not support sound alarms"
+            );
+            return;
+        }
+
+        try {
+            // Creating/resuming audio here is allowed because this runs
+            // directly from the user's button click.
+            if (!alarmAudioContext) {
+                alarmAudioContext = new AudioContextClass();
+            }
+
+            soundEnabled = true;
+            $(this).text("Sound: ON");
+            $("#tw-monitor-alarm-status").text("Sound enabled — test the alarm");
+            playChime();
+        } catch (error) {
+            console.error("Could not enable sound alarm:", error);
+            $("#tw-monitor-alarm-status").text("Could not enable sound");
+        }
+    });
+
+    $("#tw-monitor-flash").on("click", function () {
+        flashEnabled = !flashEnabled;
+        $(this).text(
+            flashEnabled ? "Screen flash: ON" : "Screen flash: OFF"
+        );
+        $("#tw-monitor-alarm-status").text(
+            flashEnabled ? "Screen flashing enabled" : "Screen flashing disabled"
+        );
+    });
+
+    $("#tw-monitor-test-alarm").on("click", function () {
+        triggerRateAlarm([
+            {
+                resource: "TEST",
+                oldRate: "—",
+                newRate: "—"
+            }
+        ], true);
+    });
 
     // ==========================================
     // POPULATE INPUTS
@@ -763,8 +1010,10 @@
 
         stop: function () {
             clearInterval(timer);
+            clearTimeout(window.__twRateAlarmFlashTimer);
             $(document).off(".twMonitor");
             panel.remove();
+            $("#tw-rate-alarm-overlay").remove();
             delete window.__twTradingMonitor;
         }
     };
