@@ -126,16 +126,8 @@
     // ==========================================
     // NOTIFICATION SYSTEM
     // ==========================================
-
-    
-// ==========================================
-// NOTIFICATION SYSTEM - MOBILE COMPATIBLE
-// ==========================================
-
-const pendingNtfyRequests = [];
-
+     
 function sendNotification(messages) {
-
     if (!messages.length) return;
 
     const message =
@@ -148,27 +140,23 @@ function sendNotification(messages) {
         "&title=" + encodeURIComponent("Tribal Wars Trading Alert") +
         "&priority=high";
 
-    // Use an image request to avoid fetch/POST CORS issues.
-    const request = new Image();
-
-    // Keep a reference until the request finishes.
-    pendingNtfyRequests.push(request);
-
-    function cleanup() {
-        const index = pendingNtfyRequests.indexOf(request);
-
-        if (index !== -1) {
-            pendingNtfyRequests.splice(index, 1);
-        }
-    }
-
-    request.onload = cleanup;
-    request.onerror = cleanup;
-
-    request.src = url;
-
-    console.log("ntfy notification request initiated.");
+    fetch(url, {
+        method: "GET",
+        mode: "no-cors"
+    })
+    .then(function () {
+        $("#tw-monitor-last-alert").text(
+            "Notification request submitted: " +
+            new Date().toLocaleTimeString()
+        );
+    })
+    .catch(function (error) {
+        $("#tw-monitor-last-alert").text(
+            "Notification blocked: " + error.message
+        );
+    });
 }
+
 
 
     // ==========================================
