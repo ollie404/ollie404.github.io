@@ -127,34 +127,48 @@
     // NOTIFICATION SYSTEM
     // ==========================================
 
-    function sendNotification(messages) {
+    
+// ==========================================
+// NOTIFICATION SYSTEM - MOBILE COMPATIBLE
+// ==========================================
 
-        if (!messages.length) return;
+const pendingNtfyRequests = [];
 
-        const message =
-            "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
-            messages.join("\n\n");
+function sendNotification(messages) {
 
-        $.ajax({
-            url: "https://ntfy.sh/" + NTFY_TOPIC,
-            method: "POST",
-            contentType: "text/plain; charset=utf-8",
-            data: message,
+    if (!messages.length) return;
 
-            headers: {
-                "Title": "Tribal Wars Trading Alert",
-                "Priority": "high"
-            },
+    const message =
+        "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
+        messages.join("\n\n");
 
-            success: function () {
-                console.log("Notification sent:", messages);
-            },
+    const url =
+        "https://ntfy.sh/" + NTFY_TOPIC +
+        "/publish?message=" + encodeURIComponent(message) +
+        "&title=" + encodeURIComponent("Tribal Wars Trading Alert") +
+        "&priority=high";
 
-            error: function (xhr, status, error) {
-                console.error("Notification failed:", error);
-            }
-        });
+    // Use an image request to avoid fetch/POST CORS issues.
+    const request = new Image();
+
+    // Keep a reference until the request finishes.
+    pendingNtfyRequests.push(request);
+
+    function cleanup() {
+        const index = pendingNtfyRequests.indexOf(request);
+
+        if (index !== -1) {
+            pendingNtfyRequests.splice(index, 1);
+        }
     }
+
+    request.onload = cleanup;
+    request.onerror = cleanup;
+
+    request.src = url;
+
+    console.log("ntfy notification request initiated.");
+}
 
 
     // ==========================================
