@@ -1,15 +1,14 @@
 // ==UserScript==
 // @name         vGOD HELP YOU
 // @namespace    http://tampermonkey.net/
-// @version      2026-12-14
-// @description  try to take over the world!
+// @version      2026-12-17
+// @description  Tribal Wars Exchange Rate Monitor
 // @author       You
 // @match        https://*.tribalwars.net/game.php?village=*&screen=market&mode=exchange*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=tribalwars.net
 // @grant        GM_xmlhttpRequest
 // @connect      ntfy.sh
 // ==/UserScript==
-
 
 (function ($) {
     "use strict";
@@ -23,32 +22,18 @@
     // Replace with your own unique ntfy topic
     const NTFY_TOPIC = "MUTHER-DUCKER-OLIVER-HAS-YOUR-TUCKER";
 
-    const CHECK_INTERVAL = 1000;      // Check every second
-    const NOTIFY_INTERVAL = 1000;    // Notify every minute
+    const CHECK_INTERVAL = 1000;
+    const NOTIFY_INTERVAL = 30000;
 
     const RESOURCES = ["wood", "stone", "iron"];
 
     const DEFAULT_SETTINGS = {
         enabled: true,
-
-        wood: {
-            sellBelow: 1000,
-            buyAbove: 1200
-        },
-
-        stone: {
-            sellBelow: 1000,
-            buyAbove: 1200
-        },
-
-        iron: {
-            sellBelow: 1000,
-            buyAbove: 1200
-        },
-
+        wood: { sellBelow: 1000, buyAbove: 1200 },
+        stone: { sellBelow: 1000, buyAbove: 1200 },
+        iron: { sellBelow: 1000, buyAbove: 1200 },
         position: null
     };
-
 
     // ==========================================
     // CLEAN UP PREVIOUS INSTANCE
@@ -59,16 +44,13 @@
         $("#tw-trading-monitor").remove();
     }
 
-
     // ==========================================
     // LOAD SETTINGS
     // ==========================================
 
     function loadSettings() {
         try {
-            const saved = JSON.parse(
-                localStorage.getItem(STORAGE_KEY)
-            );
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
 
             if (!saved) return structuredClone(DEFAULT_SETTINGS);
 
@@ -85,7 +67,6 @@
             });
 
             return result;
-
         } catch (e) {
             return structuredClone(DEFAULT_SETTINGS);
         }
@@ -94,12 +75,8 @@
     let settings = loadSettings();
 
     function saveSettings() {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(settings)
-        );
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     }
-
 
     // ==========================================
     // MONITORING STATE
@@ -111,20 +88,17 @@
         iron: null
     };
 
-    // Independent notification timers
     let lastNotified = {
         wood: { sell: 0, buy: 0 },
         stone: { sell: 0, buy: 0 },
         iron: { sell: 0, buy: 0 }
     };
 
-
     // ==========================================
     // READ EXCHANGE RATES
     // ==========================================
 
     function getRate(resource) {
-
         const text = $(
             "#premium_exchange_rate_" + resource + " div"
         ).first().text().replace(/,/g, "").trim();
@@ -134,89 +108,160 @@
         return Number.isFinite(value) ? value : null;
     }
 
-
     // ==========================================
     // NOTIFICATION SYSTEM
     // ==========================================
 
-    /*function sendNotification(messages) {
+    function sendNotification(messages) {
 
-        if (!messages.length) return;
+        if (!messages || !messages.length) return;
 
         const message =
             "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
             messages.join("\n\n");
 
-        $.ajax({
-            url: "https://ntfy.sh/" + NTFY_TOPIC,
-            method: "POST",
-            contentType: "text/plain; charset=utf-8",
-            data: message,
+        const endpoint =
+            "https://ntfy.sh/" + encodeURIComponent(NTFY_TOPIC);
 
-            headers: {
-                "Title": "Tribal Wars Trading Alert",
-                "Priority": "high"
-            },
+        // METHOD 1: Tampermonkey
+        if (typeof GM_xmlhttpRequest === "function") {
 
-            success: function () {
-                console.log("Notification sent:", messages);
-            },
+            GM_xmlhttpRequest({
+                method: "POST",
+                url: endpoint,
 
-            error: function (xhr, status, error) {
-                console.error("Notification failed:", error);
-            }
-        });
-    }*/
-function sendNotification(messages) {
+                headers: {
+                    "Content-Type": "text/plain; charset=utf-8",
+                    "Title": "Tribal Wars Trading Alert",
+                    "Priority": "high"
+                },
 
-    if (!messages.length) return;
+                data: message,
+                timeout: 15000,
 
-    const message =
-        "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
-        messages.join("\n\n");
+                onload: function (response) {
+                    if (response.status >= 200 && response.status < 300) {
+                        console.log(
+                            "ntfy notification delivered (Tampermonkey):",
+                            response.status
+                        );
 
-    GM_xmlhttpRequest({
-        method: "POST",
-        url: "https://ntfy.sh/" + NTFY_TOPIC,
+                        $("#tw-monitor-last-alert").text(
+                            "Notification delivered: " +
+                            new Date().toLocaleTimeString()
+                        );
+                    } else {
+                        console.error(
+                            "ntfy rejected notification:",
+                            response.status,
+                            response.responseText
+                        );
 
-        headers: {
-            "Content-Type": "text/plain; charset=utf-8",
-            "Title": "Tribal Wars Trading Alert",
-            "Priority": "high"
-        },
+                        $("#tw-monitor-last-alert").text(
+                            "Notification failed: HTTP " + response.status
+                        );
+                    }
+                },
 
-        data: message,
+                onerror: function (error) {
+                    console.error(
+                        "ntfy request failed (Tampermonkey):",
+                        error
+                    );
 
-        onload: function (response) {
-            console.log("ntfy response:", response.status);
+                    $("#tw-monitor-last-alert").text(
+                        "Notification request failed"
+                    );
+                },
 
-            if (response.status >= 200 && response.status < 300) {
-                $("#tw-monitor-last-alert").text(
-                    "Notification delivered: " +
-                    new Date().toLocaleTimeString()
-                );
-            } else {
-                $("#tw-monitor-last-alert").text(
-                    "Notification failed: HTTP " + response.status
-                );
-                console.error("ntfy error:", response.responseText);
-            }
-        },
+                ontimeout: function () {
+                    console.error(
+                        "ntfy request timed out (Tampermonkey)"
+                    );
 
-        onerror: function (error) {
-            $("#tw-monitor-last-alert").text(
-                "Notification request failed"
-            );
-            console.error("ntfy request error:", error);
-        },
+                    $("#tw-monitor-last-alert").text(
+                        "Notification timed out"
+                    );
+                }
+            });
 
-        ontimeout: function () {
-            $("#tw-monitor-last-alert").text(
-                "Notification timed out"
-            );
+            return;
         }
-    });
-}
+
+        // METHOD 2: Tribal Wars built-in JS box / ordinary browser JavaScript
+        const browserEndpoint = endpoint +
+            "?title=" + encodeURIComponent("Tribal Wars Trading Alert") +
+            "&priority=4";
+
+        if (navigator.sendBeacon) {
+            try {
+                const payload = new Blob(
+                    [message],
+                    { type: "text/plain;charset=UTF-8" }
+                );
+
+                const queued = navigator.sendBeacon(
+                    browserEndpoint,
+                    payload
+                );
+
+                if (queued) {
+                    console.log(
+                        "ntfy notification queued (built-in/browser mode)."
+                    );
+
+                    $("#tw-monitor-last-alert").text(
+                        "Notification queued: " +
+                        new Date().toLocaleTimeString()
+                    );
+
+                    return;
+                }
+            } catch (error) {
+                console.warn(
+                    "sendBeacon unavailable; trying fetch:",
+                    error
+                );
+            }
+        }
+
+        // Fallback: fetch
+        fetch(browserEndpoint, {
+            method: "POST",
+            mode: "cors",
+            headers: {
+                "Content-Type": "text/plain;charset=UTF-8"
+            },
+            body: message,
+            keepalive: true
+        })
+        .then(function (response) {
+            if (!response.ok) {
+                throw new Error("HTTP " + response.status);
+            }
+
+            console.log(
+                "ntfy notification delivered (browser mode):",
+                response.status
+            );
+
+            $("#tw-monitor-last-alert").text(
+                "Notification delivered: " +
+                new Date().toLocaleTimeString()
+            );
+        })
+        .catch(function (error) {
+            console.error(
+                "Browser notification request failed. " +
+                "The game page may block cross-origin requests:",
+                error
+            );
+
+            $("#tw-monitor-last-alert").text(
+                "Browser notification failed — check console/CORS"
+            );
+        });
+    }
 
     // ==========================================
     // MAIN MONITOR
@@ -240,7 +285,6 @@ function sendNotification(messages) {
             const sellTarget = Number(config.sellBelow);
             const buyTarget = Number(config.buyAbove);
 
-            // Validate thresholds
             if (
                 !Number.isFinite(sellTarget) ||
                 !Number.isFinite(buyTarget) ||
@@ -256,14 +300,13 @@ function sendNotification(messages) {
             const isSellOpportunity = current < sellTarget;
             const isBuyOpportunity = current > buyTarget;
 
-            // SELL: rate below target
+            // SELL
             if (isSellOpportunity) {
 
                 if (
                     now - lastNotified[resource].sell >=
                     NOTIFY_INTERVAL
                 ) {
-
                     notifications.push(
                         "🟢 SELL - " + resource.toUpperCase() +
                         "\nCurrent rate: " + current +
@@ -274,20 +317,16 @@ function sendNotification(messages) {
                 }
 
             } else {
-
-                // Reset sell timer when opportunity ends
                 lastNotified[resource].sell = 0;
             }
 
-
-            // BUY: rate above target
+            // BUY
             if (isBuyOpportunity) {
 
                 if (
                     now - lastNotified[resource].buy >=
                     NOTIFY_INTERVAL
                 ) {
-
                     notifications.push(
                         "🔵 BUY - " + resource.toUpperCase() +
                         "\nCurrent rate: " + current +
@@ -298,18 +337,13 @@ function sendNotification(messages) {
                 }
 
             } else {
-
-                // Reset buy timer when opportunity ends
                 lastNotified[resource].buy = 0;
             }
 
             previous[resource] = current;
         });
 
-
-        // Combine all due alerts into one notification
         if (notifications.length > 0) {
-
             sendNotification(notifications);
 
             $("#tw-monitor-last-alert").text(
@@ -319,7 +353,6 @@ function sendNotification(messages) {
 
         updateLiveRates();
     }
-
 
     // ==========================================
     // UI
@@ -405,7 +438,6 @@ function sendNotification(messages) {
             </div>
         </div>
     `);
-
 
     // ==========================================
     // CSS
@@ -519,9 +551,7 @@ function sendNotification(messages) {
 
     `).appendTo("head");
 
-
     $("body").append(panel);
-
 
     // ==========================================
     // POPULATE INPUTS
@@ -529,14 +559,13 @@ function sendNotification(messages) {
 
     RESOURCES.forEach(resource => {
 
-        $("#" + "tw-" + resource + "-sell")
+        $("#tw-" + resource + "-sell")
             .val(settings[resource].sellBelow);
 
-        $("#" + "tw-" + resource + "-buy")
+        $("#tw-" + resource + "-buy")
             .val(settings[resource].buyAbove);
 
     });
-
 
     // ==========================================
     // INPUT CHANGES / SAVE SETTINGS
@@ -560,10 +589,8 @@ function sendNotification(messages) {
         ] = value === "" ? null : Number(value);
 
         saveSettings();
-
         validateSettings();
     });
-
 
     // ==========================================
     // VALIDATE THRESHOLDS
@@ -593,13 +620,10 @@ function sendNotification(messages) {
             }
         });
 
-        $("#tw-monitor-warning").text(
-            warnings.join(" ")
-        );
+        $("#tw-monitor-warning").text(warnings.join(" "));
 
         return warnings.length === 0;
     }
-
 
     // ==========================================
     // LIVE RATE DISPLAY
@@ -611,7 +635,7 @@ function sendNotification(messages) {
 
             const rate = getRate(resource);
 
-            $("#" + "tw-rate-" + resource).text(
+            $("#tw-rate-" + resource).text(
                 resource.charAt(0).toUpperCase() +
                 resource.slice(1) + ": " +
                 (rate === null ? "--" : rate)
@@ -619,7 +643,6 @@ function sendNotification(messages) {
 
         });
     }
-
 
     // ==========================================
     // ENABLE / PAUSE
@@ -645,15 +668,12 @@ function sendNotification(messages) {
         saveSettings();
     }
 
-
     $("#tw-monitor-toggle").on("click", function () {
 
         settings.enabled = !settings.enabled;
-
         updateStatus();
 
     });
-
 
     // ==========================================
     // TEST NOTIFICATION
@@ -668,7 +688,6 @@ function sendNotification(messages) {
 
     });
 
-
     // ==========================================
     // DRAGGABLE PANEL
     // ==========================================
@@ -679,7 +698,6 @@ function sendNotification(messages) {
     let offsetX = 0;
     let offsetY = 0;
 
-    // Restore saved position
     if (settings.position) {
 
         panel.css({
@@ -753,18 +771,14 @@ function sendNotification(messages) {
 
     });
 
-
     // ==========================================
     // START MONITORING
     // ==========================================
 
     updateStatus();
-
     validateSettings();
-
     updateLiveRates();
 
-    // Check immediately, then every second
     checkRates();
 
     const timer = setInterval(checkRates, CHECK_INTERVAL);
@@ -773,6 +787,7 @@ function sendNotification(messages) {
         timer: timer,
         settings: settings,
         check: checkRates,
+
         stop: function () {
             clearInterval(timer);
             $(document).off(".twMonitor");
