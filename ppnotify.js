@@ -1,3 +1,15 @@
+// ==UserScript==
+// @name         vGOD HELP YOU
+// @namespace    http://tampermonkey.net/
+// @version      2026-12-14
+// @description  try to take over the world!
+// @author       You
+// @match        https://*.tribalwars.net/game.php?village=*&screen=market&mode=exchange*
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=tribalwars.net
+// @grant        GM_xmlhttpRequest
+// @connect      ntfy.sh
+// ==/UserScript==
+
 
 (function ($) {
     "use strict";
@@ -11,8 +23,8 @@
     // Replace with your own unique ntfy topic
     const NTFY_TOPIC = "MUTHER-DUCKER-OLIVER-HAS-YOUR-TUCKER";
 
-    const CHECK_INTERVAL = 1000;       // Check every second
-    const NOTIFY_INTERVAL = 60000;     // Notify every minute
+    const CHECK_INTERVAL = 1000;      // Check every second
+    const NOTIFY_INTERVAL = 1000;    // Notify every minute
 
     const RESOURCES = ["wood", "stone", "iron"];
 
@@ -126,38 +138,85 @@
     // ==========================================
     // NOTIFICATION SYSTEM
     // ==========================================
-     
+
+    /*function sendNotification(messages) {
+
+        if (!messages.length) return;
+
+        const message =
+            "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
+            messages.join("\n\n");
+
+        $.ajax({
+            url: "https://ntfy.sh/" + NTFY_TOPIC,
+            method: "POST",
+            contentType: "text/plain; charset=utf-8",
+            data: message,
+
+            headers: {
+                "Title": "Tribal Wars Trading Alert",
+                "Priority": "high"
+            },
+
+            success: function () {
+                console.log("Notification sent:", messages);
+            },
+
+            error: function (xhr, status, error) {
+                console.error("Notification failed:", error);
+            }
+        });
+    }*/
 function sendNotification(messages) {
+
     if (!messages.length) return;
 
     const message =
         "TRIBAL WARS - EXCHANGE RATE ALERT\n\n" +
         messages.join("\n\n");
 
-    const url =
-        "https://ntfy.sh/" + NTFY_TOPIC +
-        "/publish?message=" + encodeURIComponent(message) +
-        "&title=" + encodeURIComponent("Tribal Wars Trading Alert") +
-        "&priority=high";
+    GM_xmlhttpRequest({
+        method: "POST",
+        url: "https://ntfy.sh/" + NTFY_TOPIC,
 
-    fetch(url, {
-        method: "GET",
-        mode: "no-cors"
-    })
-    .then(function () {
-        $("#tw-monitor-last-alert").text(
-            "Notification request submitted: " +
-            new Date().toLocaleTimeString()
-        );
-    })
-    .catch(function (error) {
-        $("#tw-monitor-last-alert").text(
-            "Notification blocked: " + error.message
-        );
+        headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Title": "Tribal Wars Trading Alert",
+            "Priority": "high"
+        },
+
+        data: message,
+
+        onload: function (response) {
+            console.log("ntfy response:", response.status);
+
+            if (response.status >= 200 && response.status < 300) {
+                $("#tw-monitor-last-alert").text(
+                    "Notification delivered: " +
+                    new Date().toLocaleTimeString()
+                );
+            } else {
+                $("#tw-monitor-last-alert").text(
+                    "Notification failed: HTTP " + response.status
+                );
+                console.error("ntfy error:", response.responseText);
+            }
+        },
+
+        onerror: function (error) {
+            $("#tw-monitor-last-alert").text(
+                "Notification request failed"
+            );
+            console.error("ntfy request error:", error);
+        },
+
+        ontimeout: function () {
+            $("#tw-monitor-last-alert").text(
+                "Notification timed out"
+            );
+        }
     });
 }
-
-
 
     // ==========================================
     // MAIN MONITOR
