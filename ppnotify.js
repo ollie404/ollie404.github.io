@@ -9,7 +9,7 @@
     const STORAGE_KEY = "tw_trading_monitor_v1";
 
     // Replace with your own unique ntfy topic
-    const NTFY_TOPIC = "MUHTER-DUCKER-OLIVER-HAS-YOUR-TUCKER";
+    const NTFY_TOPIC = "MUTHER-DUCKER-OLIVER-HAS-YOUR-TUCKER";
 
     const CHECK_INTERVAL = 1000;       // Check every second
     const NOTIFY_INTERVAL = 60000;     // Notify every minute
