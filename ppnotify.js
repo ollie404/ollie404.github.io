@@ -1,3 +1,4 @@
+
 // ==UserScript==
 // @name         vGOD HELP YOU
 // @namespace    http://tampermonkey.net/
@@ -189,59 +190,32 @@
         }
 
         // METHOD 2: Tribal Wars built-in JS box / ordinary browser JavaScript
+        // Use fetch directly. sendBeacon() only reports that the browser queued
+        // the request; it cannot expose the server's HTTP response.
         const browserEndpoint = endpoint +
             "?title=" + encodeURIComponent("Tribal Wars Trading Alert") +
             "&priority=4";
 
-        if (navigator.sendBeacon) {
-            try {
-                const payload = new Blob(
-                    [message],
-                    { type: "text/plain;charset=UTF-8" }
-                );
-
-                const queued = navigator.sendBeacon(
-                    browserEndpoint,
-                    payload
-                );
-
-                if (queued) {
-                    console.log(
-                        "ntfy notification queued (built-in/browser mode)."
-                    );
-
-                    $("#tw-monitor-last-alert").text(
-                        "Notification queued: " +
-                        new Date().toLocaleTimeString()
-                    );
-
-                    return;
-                }
-            } catch (error) {
-                console.warn(
-                    "sendBeacon unavailable; trying fetch:",
-                    error
-                );
-            }
-        }
-
-        // Fallback: fetch
         fetch(browserEndpoint, {
             method: "POST",
             mode: "cors",
             headers: {
                 "Content-Type": "text/plain;charset=UTF-8"
             },
-            body: message,
-            keepalive: true
+            body: message
         })
-        .then(function (response) {
+        .then(async function (response) {
+            const responseText = await response.text();
+
             if (!response.ok) {
-                throw new Error("HTTP " + response.status);
+                throw new Error(
+                    "HTTP " + response.status +
+                    (responseText ? ": " + responseText : "")
+                );
             }
 
             console.log(
-                "ntfy notification delivered (browser mode):",
+                "ntfy notification delivered (built-in/browser mode):",
                 response.status
             );
 
@@ -252,13 +226,12 @@
         })
         .catch(function (error) {
             console.error(
-                "Browser notification request failed. " +
-                "The game page may block cross-origin requests:",
+                "Built-in/browser ntfy notification failed:",
                 error
             );
 
             $("#tw-monitor-last-alert").text(
-                "Browser notification failed — check console/CORS"
+                "Notification failed — " + error.message
             );
         });
     }
