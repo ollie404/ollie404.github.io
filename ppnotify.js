@@ -161,7 +161,6 @@
                 "Notification failed — " + error.message
             );
         });
-    }
 
     // ==========================================
     // LOCAL RATE-CHANGE ALARMS
