@@ -688,8 +688,7 @@
                 !Number.isFinite(sell) ||
                 !Number.isFinite(buy) ||
                 sell < 0 ||
-                buy <= sell
-+ change.newRate
+                buy <= sell + change.newRate;
         });
 
         const message = "EXCHANGE RATE CHANGED\n" + lines.join("\n");
