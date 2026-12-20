@@ -1,4 +1,3 @@
-
 (function ($) {
     "use strict";
 
@@ -758,13 +757,11 @@
 
         loopStarted = false;
     }
-
+    }
     log(
         "Auto SELL loaded. Configure thresholds and quantities before enabling LIVE selling."
     );
 
     console.log("Tribal Wars Auto SELL ready.");
-
+    
 })(window.jQuery);
-
-                   
