@@ -198,8 +198,8 @@
     $("<style>").text(`
         #tw-auto-exchange {
             position: fixed;
-            top: 100px;
-            right: 25px;
+            top: var(--tw-auto-exchange-top, 80px);
+            right: 8px;
             width: min(370px, calc(100vw - 16px));
             max-height: 82vh;
             overflow-y: auto;
@@ -215,7 +215,7 @@
             background: #7d510d;
             color: white;
             padding: 12px;
-            cursor: move;
+            cursor: default;
             display: flex;
             justify-content: space-between;
             font-size: 14px;
@@ -248,7 +248,6 @@
         .tw-enable { display: block; margin: 7px 0; }
         @media (max-width: 480px) {
             #tw-auto-exchange {
-                top: 8px;
                 right: 8px;
                 width: calc(100vw - 16px);
                 max-height: 78vh;
@@ -368,32 +367,34 @@
         $("#tw-exchange-content").toggle();
     });
 
-    // Draggable panel.
-    let dragging = false;
-    let offsetX = 0;
-    let offsetY = 0;
+    // Keep the panel fixed directly underneath the Tribal Wars quick bar.
+    // The quick bar can have different heights on desktop and mobile, so
+    // calculate its visible bottom edge instead of hard-coding a top offset.
+    function positionUnderQuickbar() {
+        const selectors = ["#quickbar", "#quickbar_outer", ".quickbar"];
+        let quickbar = null;
 
-    $("#tw-auto-exchange").on("mousedown", "#tw-exchange-header", function (e) {
-        dragging = true;
-        const rect = $("#tw-auto-exchange")[0].getBoundingClientRect();
-        offsetX = e.clientX - rect.left;
-        offsetY = e.clientY - rect.top;
-        e.preventDefault();
-    });
+        for (const selector of selectors) {
+            const candidate = $(selector).filter(":visible").first();
+            if (candidate.length) {
+                quickbar = candidate[0];
+                break;
+            }
+        }
 
-    $(document).on("mousemove.twExchange", function (e) {
-        if (!dragging) return;
+        let top = 8;
+        if (quickbar) {
+            const rect = quickbar.getBoundingClientRect();
+            top = Math.max(8, Math.ceil(rect.bottom + 6));
+        }
 
-        $("#tw-auto-exchange").css({
-            left: e.clientX - offsetX,
-            top: e.clientY - offsetY,
-            right: "auto"
-        });
-    });
+        $("#tw-auto-exchange")[0].style.setProperty(
+            "--tw-auto-exchange-top", `${top}px`
+        );
+    }
 
-    $(document).on("mouseup.twExchange", function () {
-        dragging = false;
-    });
+    positionUnderQuickbar();
+    $(window).on("resize.twExchange orientationchange.twExchange scroll.twExchange", positionUnderQuickbar);
 
     function findOpportunity() {
         for (const resource of RESOURCES) {
