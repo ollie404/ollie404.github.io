@@ -734,222 +734,16 @@
                             );
 
                             lastDrySignal = signal;
-                        }
-                    "[data-resource][data-field]", function () {
-        const resource = $(this).data("resource");
-        const field = $(this).data("field");
-
-        config[resource][field] = this.type === "checkbox"
-            ? this.checked
-            : Math.max(0, number(this.value));
-
-        save();
-    });
-
-    $("#tw-live").on("change", function () {
-        liveTrading = this.checked;
-        log(liveTrading
-            ? "LIVE trading enabled."
-            : "LIVE trading disabled.");
-    });
-
-    $("#tw-start").on("click", function () {
-        if (running) return;
-
-        running = true;
-        $("#tw-status").text(
-            liveTrading
-                ? "Status: LIVE monitoring"
-                : "Status: DRY RUN monitoring"
-        );
-
-        log(liveTrading
-            ? "Live selling started."
-            : "Dry-run selling started.");
-
-        if (!loopStarted) {
-            loopStarted = true;
-            monitorLoop();
-        }
-    });
-
-    $("#tw-stop").on("click", function () {
-        running = false;
-        $("#tw-status").text("Status: STOPPED");
-        log("Emergency stop activated.");
-    });
-
-    $("#tw-minimise").on("click", function () {
-        $("#tw-exchange-content").toggle();
-    });
-
-    // Keep the panel fixed directly underneath the Tribal Wars quick bar.
-    // The quick bar can have different heights on desktop and mobile, so
-    // calculate its visible bottom edge instead of hard-coding a top offset.
-    function positionUnderQuickbar() {
-        const selectors = ["#quickbar", "#quickbar_outer", ".quickbar"];
-        let quickbar = null;
-
-        for (const selector of selectors) {
-            const candidate = $(selector).filter(":visible").first();
-            if (candidate.length) {
-                quickbar = candidate[0];
-                break;
-            }
-        }
-
-        let top = 8;
-        if (quickbar) {
-            const rect = quickbar.getBoundingClientRect();
-            top = Math.max(8, Math.ceil(rect.bottom + 6));
-        }
-
-        $("#tw-auto-exchange")[0].style.setProperty(
-            "--tw-auto-exchange-top", `${top}px`
-        );
-    }
-
-    positionUnderQuickbar();
-    $(window).on("resize.twExchange orientationchange.twExchange scroll.twExchange", positionUnderQuickbar);
-
-    function findOpportunity() {
-        for (const resource of RESOURCES) {
-            const c = config[resource];
-            const rate = getRate(resource);
-            if (!c.sellEnabled || c.sellAmount <= 0 || !Number.isFinite(rate)) continue;
-
-            // Lower exchange rate is better for selling. Equality qualifies.
-            if (rate <= c.sellThreshold) {
-                const stock = getStock(resource);
-                if (stock >= c.sellAmount) {
-                    return { resource, type: "sell", amount: c.sellAmount, rate };
-                }
-            }
-        }
-        return null;
-    }
-
-    async function executeTrade(trade) {
-        const { resource, amount, rate } = trade;
-        const stockBefore = getStock(resource);
-        const expectedRow = `premium_exchange_sell_${resource}`;
-        const input = $(`#${expectedRow} input.premium-exchange-input`);
-
-        if (
-            input.length !== 1 ||
-            input.closest("td").attr("id") !== expectedRow ||
-            input.data("type") !== "sell" ||
-            input.data("resource") !== resource
-        ) {
-            throw new Error(`Wrong exchange input selected. Expected ${expectedRow}. Trade cancelled.`);
-        }
-
-        const button = calculateButton();
-        if (input.prop("disabled")) throw new Error("Sell input is unavailable.");
-        if (button.prop("disabled")) throw new Error("Exchange calculate button is disabled.");
-        if (amount > getStock(resource)) throw new Error("Insufficient stock.");
-
-        // Recheck the trigger before preparing the offer.
-        if (!config[resource].sellEnabled || getRate(resource) > Number(config[resource].sellThreshold)) {
-            log(`${LABELS[resource]} rate moved above its threshold. Selling stopped.`, "info");
-            return;
-        }
-
-        input.val(String(amount)).trigger("input").trigger("keyup").trigger("change");
-        await sleep(300);
-
-        if (button.prop("disabled")) {
-            const ready = await waitFor(() => !button.prop("disabled"), 5000);
-            if (!ready) throw new Error("Calculate button did not become available.");
-        }
-
-        // Check once more immediately before calculating.
-        const rateBeforeCalculate = getRate(resource);
-        if (!running || !config[resource].sellEnabled || rateBeforeCalculate > Number(config[resource].sellThreshold)) {
-            input.val("").trigger("input").trigger("change");
-            log(`${LABELS[resource]} selling cancelled: rate is now above threshold.`);
-            return;
-        }
-
-        log(`Calculating SELL ${amount} ${resource} at rate ${rateBeforeCalculate}.`);
-        button.trigger("click");
-
-        const dialogOpened = await waitFor(
-            () => modal().length && modal().is(":visible"), 10000
-        );
-        if (!dialogOpened) throw new Error("No confirmation dialog appeared.");
-
-        if (!running || !liveTrading) {
-            modal().find(".btn-confirm-no").first().trigger("click");
-            log("Trade cancelled because automation or LIVE selling was switched off.");
-            return;
-        }
-
-        // Critical final check: do not confirm if the rate has risen above threshold.
-        const finalRate = getRate(resource);
-        if (!config[resource].sellEnabled || !liveTrading || finalRate > Number(config[resource].sellThreshold)) {
-            modal().find(".btn-confirm-no").first().trigger("click");
-            log(`${LABELS[resource]} trade cancelled: LIVE selling was disabled or rate ${finalRate} is above threshold ${config[resource].sellThreshold}.`);
-            return;
-        }
-
-        const confirm = modal().find(".btn-confirm-yes").first();
-        if (!confirm.length || confirm.prop("disabled")) throw new Error("Confirmation button unavailable.");
-
-        // The game enforces a five-second exchange cooldown after submission.
-        cooldownUntil = Date.now() + COOLDOWN;
-        confirm.trigger("click");
-        log(`Confirmation submitted: SELL ${amount} ${resource} at rate ${finalRate}.`);
-
-        const closed = await waitFor(() => !modal().length || !modal().is(":visible"), 10000);
-        if (!closed) throw new Error("Confirmation dialog did not close. Please check the game manually.");
-
-        // Verify the stock change for the activity log. No duplicate-prevention pause is added.
-        const stockChanged = await waitFor(
-            () => getStock(resource) < stockBefore, 15000
-        );
-        if (stockChanged) {
-            const sold = stockBefore - getStock(resource);
-            log(`SUCCESS: SELL ${sold} ${resource} at rate ${finalRate}.`, "success");
-        } else {
-            log(`NOTICE: SELL ${amount} ${resource} was submitted, but the stock update was not detected. Monitoring continues.`, "error");
-        }
-
-        const remaining = cooldownUntil - Date.now();
-        if (remaining > 0) await sleep(remaining);
-
-        const ready = await waitFor(() => !calculateButton().prop("disabled"), 30000);
-        if (!ready) throw new Error("Exchange did not become ready after cooldown.");
-        updateRates();
-    }
-
-    async function monitorLoop() {
-        while (running) {
-            updateRates();
-
-            if (!busy) {
-                const trade = findOpportunity();
-
-                if (trade) {
-                    const signal = `${trade.type}-${trade.resource}-${trade.amount}`;
-
-                    if (!liveTrading) {
-                        if (signal !== lastDrySignal) {
-                            log(
-                                `DRY RUN: Would ${trade.type.toUpperCase()} ` +
-                                `${trade.amount} ${trade.resource} at rate ${trade.rate}.`
-                            );
-                            lastDrySignal = signal;
-                        }
-                    } else {
+                        } else {
                         busy = true;
 
                         try {
                             await executeTrade(trade);
                         } catch (error) {
-                            // Keep monitoring; with duplicate protection removed, an active trigger
-                            // may be attempted again on the next monitoring cycle.
-                            log(`WARNING: ${error.message} Monitoring continues.`, "error");
+                            log(
+                                `WARNING: ${error.message} Monitoring continues.`,
+                                "error"
+                            );
                         } finally {
                             busy = false;
                         }
@@ -965,6 +759,12 @@
         loopStarted = false;
     }
 
-    log("Auto SELL loaded. Configure thresholds and quantities before enabling live selling.");
+    log(
+        "Auto SELL loaded. Configure thresholds and quantities before enabling LIVE selling."
+    );
+
     console.log("Tribal Wars Auto SELL ready.");
+
 })(window.jQuery);
+
+                   
