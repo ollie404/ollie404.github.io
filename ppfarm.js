@@ -715,49 +715,76 @@
         updateRates();
     }
 
-    async function monitorLoop() {
-        while (running) {
-            updateRates();
 
-            if (!busy) {
-                const trade = findOpportunity();
+async function monitorLoop() {
+    let lastDiagnostic = 0;
 
-                if (trade) {
-                    const signal =
-                        `${trade.type}-${trade.resource}-${trade.amount}`;
+    while (running) {
+        updateRates();
 
-                    if (!liveTrading) {
-                        if (signal !== lastDrySignal) {
-                            log(
-                                `DRY RUN: Would SELL ${trade.amount} ${trade.resource} at rate ${trade.rate}.`
-                            );
+        if (!busy) {
+            const trade = findOpportunity();
 
-                            lastDrySignal = signal;
-                        } else {
-                        busy = true;
+            if (trade) {
+                const signal =
+                    `${trade.type}-${trade.resource}-${trade.amount}`;
 
-                        try {
-                            await executeTrade(trade);
-                        } catch (error) {
-                            log(
-                                `WARNING: ${error.message} Monitoring continues.`,
-                                "error"
-                            );
-                        } finally {
-                            busy = false;
-                        }
+                if (!liveTrading) {
+                    if (signal !== lastDrySignal) {
+                        log(
+                            `DRY RUN: Would SELL ${trade.amount} ${trade.resource} at rate ${trade.rate}.`
+                        );
+
+                        lastDrySignal = signal;
                     }
                 } else {
-                    lastDrySignal = "";
-                }
-            }
+                    log(
+                        `LIVE CHECK: ${trade.resource} passed threshold. Rate: ${trade.rate}.`
+                    );
 
-            await sleep(1000);
+                    busy = true;
+
+                    try {
+                        log("LIVE CHECK: Calling executeTrade().");
+
+                        await executeTrade(trade);
+
+                        log("LIVE CHECK: executeTrade() finished.");
+                    } catch (error) {
+                        log(
+                            `LIVE ERROR: ${error.message}`,
+                            "error"
+                        );
+                    } finally {
+                        busy = false;
+                    }
+                }
+            } else if (liveTrading) {
+                // Diagnostic heartbeat every five seconds.
+                if (Date.now() - lastDiagnostic >= 5000) {
+                    lastDiagnostic = Date.now();
+
+                    RESOURCES.forEach(resource => {
+                        const rate = getRate(resource);
+                        const stock = getStock(resource);
+                        const c = config[resource];
+
+                        log(
+                            `LIVE MONITOR: ${resource} | Enabled: ${c.sellEnabled} | Rate: ${rate} | Threshold: ${c.sellThreshold} | Stock: ${stock} | Amount: ${c.sellAmount}`
+                        );
+                    });
+                }
+            } else {
+                lastDrySignal = "";
+            }
         }
 
-        loopStarted = false;
+        await sleep(1000);
     }
-    }
+
+    loopStarted = false;
+}
+
     log(
         "Auto SELL loaded. Configure thresholds and quantities before enabling LIVE selling."
     );
